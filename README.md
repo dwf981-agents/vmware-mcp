@@ -52,6 +52,17 @@ location; set them when Workstation is under `C:\Program Files`.
 uv run pytest
 ```
 
+## Known limits
+
+Tested with Workstation on Windows, with a blank VM and an Ubuntu 24.04 guest.
+
+| Tool | Limit |
+|------|-------|
+| `tools_install`, `tools_upgrade`, `vmrun_tools_install` | Fail for Linux guests: Workstation ships no Tools image for them. Use `open-vm-tools`. Not tested on a Windows guest. |
+| `vmrun_keystrokes` | Fails with `Insufficient permissions in the host operating system`. Use `mks_send_key`. |
+| `vprobes_reset` | Fails when the VM has no VProbe device. |
+| `vprobes_load`, `network_create`, `network_portforward_set`, `network_portforward_delete`, `vmrun_portforward_set`, `vmrun_portforward_delete` | Not tested. |
+
 ## Tools Reference
 
 ### REST API Tools
