@@ -50,14 +50,13 @@ class VMCli:
         cmd.extend([module, command])
         cmd.extend(args)
 
-        # vmcli has no password option: it asks on stdin for an encrypted VM and ignores it otherwise
-        password = os.getenv("VMWARE_VM_PASSWORD")
-        code, stdout, stderr = await run_tool(cmd, f"{password}\n" if password else "")
+        code, stdout, stderr = await run_tool(cmd)
 
         if code != 0:
             error_msg = stderr or stdout
+            # vmcli has no password option and takes it only when typed in a console
             if "password from stdin" in error_msg:
-                error_msg = "the VM is encrypted: set VMWARE_VM_PASSWORD to its password, or use the vmrun_* tools"
+                error_msg = "vmcli cannot open an encrypted VM, use the vmrun_* tools"
             raise RuntimeError(f"vmcli failed: {error_msg}")
 
         return stdout
