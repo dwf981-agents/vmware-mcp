@@ -1,7 +1,8 @@
 """VMware vmrun command line wrapper."""
 
-import asyncio
 import os
+
+from .process import run_tool
 
 
 class VMRun:
@@ -15,6 +16,8 @@ class VMRun:
 
     async def _run(self, command: str, *args: str, guest_user: str = "", guest_pass: str = "") -> str:
         cmd = [self.vmrun_path, "-T", "ws"]
+        if vm_password := os.getenv("VMWARE_VM_PASSWORD"):
+            cmd.extend(["-vp", vm_password])
         if guest_user:
             cmd.extend(["-gu", guest_user])
         if guest_pass:
@@ -22,20 +25,13 @@ class VMRun:
         cmd.append(command)
         cmd.extend(args)
 
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await proc.communicate()
+        code, stdout, stderr = await run_tool(cmd)
 
-        if proc.returncode != 0:
-            error_msg = stderr.decode("utf-8", errors="replace").strip()
-            if not error_msg:
-                error_msg = stdout.decode("utf-8", errors="replace").strip()
+        if code != 0:
+            error_msg = stderr or stdout
             raise RuntimeError(f"vmrun failed: {error_msg}")
 
-        return stdout.decode("utf-8", errors="replace").strip()
+        return stdout
 
     # === Power ===
     async def start(self, vmx_path: str, gui: bool = True) -> str:

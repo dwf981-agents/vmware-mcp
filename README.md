@@ -46,6 +46,11 @@ claude mcp add vmware-mcp -s user \
 `VMRUN_PATH` and `VMCLI_PATH` override the default `C:\Program Files (x86)\VMware\VMware Workstation`
 location; set them when Workstation is under `C:\Program Files`.
 
+For an encrypted VM (any VM with a virtual TPM) set `VMWARE_VM_PASSWORD` to its encryption password.
+There is one value for all VMs. `vmrun` takes it on its command line, so other processes on the host can
+see it while a command runs. A command that does not answer is stopped after `VMWARE_TIMEOUT` seconds
+(default 600). Guest tools also need the guest's own user name and password.
+
 ## Tests
 
 ```bash

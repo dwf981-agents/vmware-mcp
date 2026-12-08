@@ -1,9 +1,10 @@
 """VMware vmcli command line wrapper."""
 
-import asyncio
 import os
 import re
 from pathlib import Path
+
+from .process import run_tool
 
 SECTORS_PER_GB = 2 * 1024 * 1024
 
@@ -49,20 +50,17 @@ class VMCli:
         cmd.extend([module, command])
         cmd.extend(args)
 
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await proc.communicate()
+        # vmcli has no password option: it asks on stdin for an encrypted VM and ignores it otherwise
+        password = os.getenv("VMWARE_VM_PASSWORD")
+        code, stdout, stderr = await run_tool(cmd, f"{password}\n" if password else "")
 
-        if proc.returncode != 0:
-            error_msg = stderr.decode("utf-8", errors="replace").strip()
-            if not error_msg:
-                error_msg = stdout.decode("utf-8", errors="replace").strip()
+        if code != 0:
+            error_msg = stderr or stdout
+            if "password from stdin" in error_msg:
+                error_msg = "the VM is encrypted: set VMWARE_VM_PASSWORD to its password, or use the vmrun_* tools"
             raise RuntimeError(f"vmcli failed: {error_msg}")
 
-        return stdout.decode("utf-8", errors="replace").strip()
+        return stdout
 
     # === Snapshot ===
     async def snapshot_list(self, vmx_path: str) -> str:
