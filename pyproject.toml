@@ -5,12 +5,15 @@ description = "MCP server for VMware Workstation Pro"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "mcp>=1.0.0",
+    "mcp>=1.0.0,<2",
     "httpx>=0.27.0",
 ]
 
 [project.scripts]
 vmware-mcp = "vmware_mcp.server:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
 
 [build-system]
 requires = ["hatchling"]

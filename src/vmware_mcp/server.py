@@ -42,7 +42,9 @@ async def get_vmx_path(vm_id: str) -> str:
         vms = await client.list_vms()
         for vm in vms:
             _vm_path_cache[vm["id"]] = vm["path"]
-    return _vm_path_cache.get(vm_id, "")
+    if vm_id not in _vm_path_cache:
+        raise RuntimeError(f"unknown VM id: {vm_id}")
+    return _vm_path_cache[vm_id]
 
 
 def T(name: str, desc: str, props: dict, required: list | None = None) -> Tool:
@@ -68,7 +70,7 @@ async def list_tools() -> list[Tool]:
         T("vm_power_set", "Change VM power state", {"vm_id": {"type": "string"}, "state": {"type": "string", "enum": ["on", "off", "shutdown", "suspend", "pause", "unpause"]}}, ["vm_id", "state"]),
         # VM Network Adapters
         T("vm_nic_list", "List VM network adapters", {"vm_id": {"type": "string"}}, ["vm_id"]),
-        T("vm_nic_create", "Create VM network adapter", {"vm_id": {"type": "string"}, "type": {"type": "string", "enum": ["bridged", "nat", "hostonly", "custom"]}}, ["vm_id", "type"]),
+        T("vm_nic_create", "Create VM network adapter", {"vm_id": {"type": "string"}, "type": {"type": "string", "enum": ["bridged", "nat", "hostonly", "custom"]}, "vmnet": {"type": "string"}}, ["vm_id", "type"]),
         T("vm_nic_delete", "Delete VM network adapter", {"vm_id": {"type": "string"}, "index": {"type": "integer"}}, ["vm_id", "index"]),
         T("vm_ip_get", "Get VM IP address (REST)", {"vm_id": {"type": "string"}}, ["vm_id"]),
         # VM Shared Folders
@@ -129,7 +131,7 @@ async def list_tools() -> list[Tool]:
         T("vmrun_var_read", "Read VM variable", {"vm_id": {"type": "string"}, "var_type": {"type": "string", "enum": ["runtimeConfig", "guestEnv", "guestVar"]}, "name": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "var_type", "name"]),
         T("vmrun_var_write", "Write VM variable", {"vm_id": {"type": "string"}, "var_type": {"type": "string", "enum": ["runtimeConfig", "guestEnv", "guestVar"]}, "name": {"type": "string"}, "value": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "var_type", "name", "value"]),
         # Screen/Input
-        T("vmrun_screenshot", "Capture VM screenshot", {"vm_id": {"type": "string"}, "output_path": {"type": "string"}}, ["vm_id", "output_path"]),
+        T("vmrun_screenshot", "Capture VM screenshot (needs a guest login)", {"vm_id": {"type": "string"}, "output_path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "output_path"]),
         T("vmrun_keystrokes", "Type keystrokes in guest", {"vm_id": {"type": "string"}, "keystrokes": {"type": "string"}}, ["vm_id", "keystrokes"]),
         # Tools/Network
         T("vmrun_tools_install", "Install VMware Tools", {"vm_id": {"type": "string"}}, ["vm_id"]),
@@ -148,16 +150,16 @@ async def list_tools() -> list[Tool]:
         T("snapshot_delete", "Delete snapshot (vmcli)", {"vm_id": {"type": "string"}, "name": {"type": "string"}, "delete_children": {"type": "boolean"}}, ["vm_id", "name"]),
         T("snapshot_clone", "Clone from snapshot", {"vm_id": {"type": "string"}, "snapshot_name": {"type": "string"}, "dest_path": {"type": "string"}, "clone_type": {"type": "string", "enum": ["linked", "full"]}}, ["vm_id", "snapshot_name", "dest_path"]),
         # Guest
-        T("guest_run", "Run program in guest", {"vm_id": {"type": "string"}, "program": {"type": "string"}, "args": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "program"]),
-        T("guest_ps", "List processes", {"vm_id": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id"]),
-        T("guest_kill", "Kill process", {"vm_id": {"type": "string"}, "pid": {"type": "integer"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "pid"]),
-        T("guest_ls", "List files", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path"]),
-        T("guest_mkdir", "Create directory", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path"]),
-        T("guest_rm", "Delete file", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path"]),
-        T("guest_rmdir", "Delete directory", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path"]),
-        T("guest_copy_to", "Copy to guest", {"vm_id": {"type": "string"}, "host_path": {"type": "string"}, "guest_path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "host_path", "guest_path"]),
-        T("guest_copy_from", "Copy from guest", {"vm_id": {"type": "string"}, "guest_path": {"type": "string"}, "host_path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "guest_path", "host_path"]),
-        T("guest_env", "Get environment", {"vm_id": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id"]),
+        T("guest_run", "Run program in guest", {"vm_id": {"type": "string"}, "program": {"type": "string"}, "args": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "program", "user", "password"]),
+        T("guest_ps", "List processes", {"vm_id": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "user", "password"]),
+        T("guest_kill", "Kill process", {"vm_id": {"type": "string"}, "pid": {"type": "integer"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "pid", "user", "password"]),
+        T("guest_ls", "List files", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path", "user", "password"]),
+        T("guest_mkdir", "Create directory", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path", "user", "password"]),
+        T("guest_rm", "Delete file", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path", "user", "password"]),
+        T("guest_rmdir", "Delete directory", {"vm_id": {"type": "string"}, "path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "path", "user", "password"]),
+        T("guest_copy_to", "Copy to guest", {"vm_id": {"type": "string"}, "host_path": {"type": "string"}, "guest_path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "host_path", "guest_path", "user", "password"]),
+        T("guest_copy_from", "Copy from guest", {"vm_id": {"type": "string"}, "guest_path": {"type": "string"}, "host_path": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "guest_path", "host_path", "user", "password"]),
+        T("guest_env", "Get environment", {"vm_id": {"type": "string"}, "user": {"type": "string"}, "password": {"type": "string"}}, ["vm_id", "user", "password"]),
         # MKS
         T("mks_screenshot", "Capture screenshot", {"vm_id": {"type": "string"}, "output_path": {"type": "string"}}, ["vm_id", "output_path"]),
         T("mks_send_key", "Send key sequence", {"vm_id": {"type": "string"}, "key_sequence": {"type": "string"}}, ["vm_id", "key_sequence"]),
@@ -173,22 +175,22 @@ async def list_tools() -> list[Tool]:
         T("tools_upgrade", "Upgrade Tools", {"vm_id": {"type": "string"}}, ["vm_id"]),
         # Template
         T("template_create", "Create template", {"vm_id": {"type": "string"}, "template_path": {"type": "string"}, "name": {"type": "string"}}, ["vm_id", "template_path", "name"]),
-        T("template_deploy", "Deploy template", {"template_path": {"type": "string"}, "dest_path": {"type": "string"}, "name": {"type": "string"}}, ["template_path", "dest_path", "name"]),
+        T("template_deploy", "Deploy template", {"template_path": {"type": "string"}}, ["template_path"]),
         # Disk
         T("disk_query", "Query disk config", {"vm_id": {"type": "string"}}, ["vm_id"]),
-        T("disk_create", "Create disk", {"vm_id": {"type": "string"}, "size_gb": {"type": "integer"}, "disk_type": {"type": "string"}, "adapter": {"type": "integer"}, "device": {"type": "integer"}}, ["vm_id", "size_gb"]),
-        T("disk_extend", "Extend disk", {"vm_id": {"type": "string"}, "new_size_gb": {"type": "integer"}, "adapter": {"type": "integer"}, "device": {"type": "integer"}}, ["vm_id", "new_size_gb"]),
+        T("disk_create", "Create disk", {"vm_id": {"type": "string"}, "size_gb": {"type": "integer"}, "disk_type": {"type": "string", "enum": ["scsi", "sata", "nvme", "ide"]}, "adapter": {"type": "integer"}, "device": {"type": "integer"}}, ["vm_id", "size_gb"]),
+        T("disk_extend", "Extend disk", {"vm_id": {"type": "string"}, "new_size_gb": {"type": "integer"}, "disk_type": {"type": "string", "enum": ["scsi", "sata", "nvme", "ide"]}, "adapter": {"type": "integer"}, "device": {"type": "integer"}}, ["vm_id", "new_size_gb"]),
         # Config
         T("config_query", "Query config params", {"vm_id": {"type": "string"}}, ["vm_id"]),
         T("config_set", "Set config param", {"vm_id": {"type": "string"}, "key": {"type": "string"}, "value": {"type": "string"}}, ["vm_id", "key", "value"]),
         # Power (vmcli)
         T("power_query", "Query power state", {"vm_id": {"type": "string"}}, ["vm_id"]),
         T("power_start", "Start VM", {"vm_id": {"type": "string"}}, ["vm_id"]),
-        T("power_stop", "Stop VM", {"vm_id": {"type": "string"}}, ["vm_id"]),
+        T("power_stop", "Stop VM", {"vm_id": {"type": "string"}, "hard": {"type": "boolean"}}, ["vm_id"]),
         T("power_pause", "Pause VM", {"vm_id": {"type": "string"}}, ["vm_id"]),
         T("power_unpause", "Unpause VM", {"vm_id": {"type": "string"}}, ["vm_id"]),
-        T("power_reset", "Reset VM", {"vm_id": {"type": "string"}}, ["vm_id"]),
-        T("power_suspend", "Suspend VM", {"vm_id": {"type": "string"}}, ["vm_id"]),
+        T("power_reset", "Reset VM", {"vm_id": {"type": "string"}, "hard": {"type": "boolean"}}, ["vm_id"]),
+        T("power_suspend", "Suspend VM", {"vm_id": {"type": "string"}, "hard": {"type": "boolean"}}, ["vm_id"]),
         # Ethernet
         T("ethernet_query", "Query ethernet config", {"vm_id": {"type": "string"}}, ["vm_id"]),
         T("ethernet_set_type", "Set connection type", {"vm_id": {"type": "string"}, "index": {"type": "integer"}, "type": {"type": "string", "enum": ["bridged", "nat", "hostonly", "custom"]}}, ["vm_id", "index", "type"]),
@@ -249,7 +251,8 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         await client.delete_vm(a["vm_id"])
         result = {"status": "deleted"}
     elif name == "vm_update":
-        settings = {k: v for k, v in a.items() if k != "vm_id" and v is not None}
+        names = {"cpu": "processors", "memory": "memory"}
+        settings = {names[k]: v for k, v in a.items() if k in names and v is not None}
         result = await client.update_vm(a["vm_id"], settings)
     elif name == "vm_power_get":
         result = await client.get_power_state(a["vm_id"])
@@ -258,7 +261,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     elif name == "vm_nic_list":
         result = await client.list_nics(a["vm_id"])
     elif name == "vm_nic_create":
-        result = await client.create_nic(a["vm_id"], {"type": a["type"]})
+        result = await client.create_nic(a["vm_id"], {k: a[k] for k in ("type", "vmnet") if a.get(k)})
     elif name == "vm_nic_delete":
         await client.delete_nic(a["vm_id"], a["index"])
         result = {"status": "deleted"}
@@ -359,7 +362,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     elif name == "vmrun_var_write":
         result = await vmrun.write_variable(await vmx(a["vm_id"]), a["var_type"], a["name"], a["value"], a.get("user", ""), a.get("password", ""))
     elif name == "vmrun_screenshot":
-        result = await vmrun.capture_screen(await vmx(a["vm_id"]), a["output_path"])
+        result = await vmrun.capture_screen(await vmx(a["vm_id"]), a["output_path"], a.get("user", ""), a.get("password", ""))
     elif name == "vmrun_keystrokes":
         result = await vmrun.type_keystrokes(await vmx(a["vm_id"]), a["keystrokes"])
     elif name == "vmrun_tools_install":
@@ -431,13 +434,13 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     elif name == "template_create":
         result = await vmcli.template_create(await vmx(a["vm_id"]), a["template_path"], a["name"])
     elif name == "template_deploy":
-        result = await vmcli.template_deploy(a["template_path"], a["dest_path"], a["name"])
+        result = await vmcli.template_deploy(a["template_path"])
     elif name == "disk_query":
         result = await vmcli.disk_query(await vmx(a["vm_id"]))
     elif name == "disk_create":
         result = await vmcli.disk_create(await vmx(a["vm_id"]), a["size_gb"], a.get("disk_type", "scsi"), a.get("adapter", 0), a.get("device", 0))
     elif name == "disk_extend":
-        result = await vmcli.disk_extend(await vmx(a["vm_id"]), a["new_size_gb"], a.get("adapter", 0), a.get("device", 0))
+        result = await vmcli.disk_extend(await vmx(a["vm_id"]), a["new_size_gb"], a.get("adapter", 0), a.get("device", 0), a.get("disk_type", "scsi"))
     elif name == "config_query":
         result = await vmcli.config_query(await vmx(a["vm_id"]))
     elif name == "config_set":
@@ -447,15 +450,15 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     elif name == "power_start":
         result = await vmcli.power_start(await vmx(a["vm_id"]))
     elif name == "power_stop":
-        result = await vmcli.power_stop(await vmx(a["vm_id"]))
+        result = await vmcli.power_stop(await vmx(a["vm_id"]), a.get("hard", False))
     elif name == "power_pause":
         result = await vmcli.power_pause(await vmx(a["vm_id"]))
     elif name == "power_unpause":
         result = await vmcli.power_unpause(await vmx(a["vm_id"]))
     elif name == "power_reset":
-        result = await vmcli.power_reset(await vmx(a["vm_id"]))
+        result = await vmcli.power_reset(await vmx(a["vm_id"]), a.get("hard", False))
     elif name == "power_suspend":
-        result = await vmcli.power_suspend(await vmx(a["vm_id"]))
+        result = await vmcli.power_suspend(await vmx(a["vm_id"]), a.get("hard", False))
     elif name == "ethernet_query":
         result = await vmcli.ethernet_query(await vmx(a["vm_id"]))
     elif name == "ethernet_set_type":

@@ -1,7 +1,12 @@
 """VMware Workstation Pro REST API Client."""
 
+import json
+
 import httpx
 from typing import Any
+
+# vmrest answers 406 "Content type not supported" to plain application/json.
+MEDIA_TYPE = "application/vnd.vmware.vmw.rest-v1+json"
 
 
 class VMwareClient:
@@ -12,9 +17,15 @@ class VMwareClient:
         self.auth = (username, password) if username else None
 
     async def _request(self, method: str, path: str, **kwargs) -> Any:
-        async with httpx.AsyncClient(auth=self.auth, verify=False) as client:
-            resp = await client.request(method, f"{self.base_url}{path}", **kwargs)
-            resp.raise_for_status()
+        headers = {"Accept": MEDIA_TYPE}
+        if "json" in kwargs:
+            kwargs["content"] = json.dumps(kwargs.pop("json"))
+        if "content" in kwargs:
+            headers["Content-Type"] = MEDIA_TYPE
+        async with httpx.AsyncClient(auth=self.auth, verify=False, timeout=120) as client:
+            resp = await client.request(method, f"{self.base_url}{path}", headers=headers, **kwargs)
+            if resp.is_error:
+                raise RuntimeError(f"vmrest {resp.status_code} on {method} {path}: {resp.text.strip()}")
             if resp.content:
                 return resp.json()
             return None
@@ -27,7 +38,7 @@ class VMwareClient:
         return await self._request("GET", f"/vms/{vm_id}")
 
     async def create_vm(self, vm_id: str, name: str) -> dict:
-        return await self._request("POST", f"/vms/{vm_id}", json={"name": name})
+        return await self._request("POST", "/vms", json={"name": name, "parentId": vm_id})
 
     async def delete_vm(self, vm_id: str) -> None:
         await self._request("DELETE", f"/vms/{vm_id}")
@@ -40,7 +51,7 @@ class VMwareClient:
         return await self._request("GET", f"/vms/{vm_id}/power")
 
     async def change_power_state(self, vm_id: str, state: str) -> dict:
-        return await self._request("PUT", f"/vms/{vm_id}/power", params={"state": state})
+        return await self._request("PUT", f"/vms/{vm_id}/power", content=state)
 
     # VM Network Adapters
     async def list_nics(self, vm_id: str) -> list[dict]:
